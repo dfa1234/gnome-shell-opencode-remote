@@ -1,0 +1,12 @@
+.opencode-remote-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    margin: 0 4px;
+    background-color: #8a8a8a;
+}
+
+.opencode-remote-reachable { background-color: #2ec27e; }
+.opencode-remote-no-tunnel,
+.opencode-remote-not-configured { background-color: #ff9500; }
+.opencode-remote-stopped { background-color: #e01b24; }

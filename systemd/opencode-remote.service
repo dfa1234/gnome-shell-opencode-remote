@@ -1,0 +1,13 @@
+[Unit]
+Description=Start the OpenCode background server, or reuse the running one
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+# The login shell gives the agents the usual PATH (nvm's node, copilot).
+ExecStart=/usr/bin/zsh -lic 'exec opencode service start'
+# The server detaches from the command: systemd must not kill it with the unit.
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target
