@@ -1,0 +1,15 @@
+[Unit]
+Description=Open a Claude Code remote session in repositories
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/repositories
+ExecStart=/usr/bin/bash %h/repositories/gnome-shell-opencode-remote/systemd/start-claude.sh
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=graphical-session.target

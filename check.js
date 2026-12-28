@@ -1,4 +1,4 @@
-// Runs one check from a terminal: gjs -m check.js
-import {createSession, probe} from './probe.js';
+import {createSession, checkAll, lights} from './probe.js';
 
-print(await probe(createSession()));
+const result = await checkAll(createSession());
+print(JSON.stringify({...result, color: lights(result).openCode ? 'green' : 'red'}));

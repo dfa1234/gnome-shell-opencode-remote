@@ -1,16 +1,14 @@
 # OpenCode Remote
 
-A GNOME Shell extension that shows in the top bar whether this computer's OpenCode server can be reached from a phone,
-and a systemd user service that starts that server at sign-in.
+The panel light is green when OpenCode is reachable and red otherwise. Each menu row has its own light.
 
-| Dot | Meaning |
-| --- | --- |
-| Green | The public address answers: the phone should be able to connect |
-| Orange | OpenCode is running, but its public address does not answer, or remote access is not set up |
-| Red | OpenCode is not running |
-| Grey | Check in progress |
+- OpenCode answers through its public tunnel.
+- Codex reports connected through `remoteControl/status/read` on the local daemon socket.
+- Claude has a session with a bridge ID and a matching live Linux process. This checks local session presence only.
 
-It checks once a minute. Its menu gives the detail, **Check now**, and **Start OpenCode** when the server is stopped.
+The menu shows each result and refreshes every minute or on **Check now**.
+The local socket protocol and Claude session file format can change across releases.
+
 
 Written for GNOME Shell 50 on Ubuntu, and tested with OpenCode 2.4.5.
 
@@ -35,12 +33,27 @@ Enable the start at sign-in:
 systemctl --user enable "$PWD/systemd/opencode-remote.service"
 ```
 
+Optional Codex Remote Control startup requires an authenticated CLI at `~/.local/bin/codex`.
+This starts the daemon independently of OpenCode.
+
+```bash
+systemctl --user enable --now "$PWD/systemd/codex-remote.service"
+```
+
+To open a Claude Code background session at sign-in, install the CLI in `~/.local/bin`, install `jq`, and trust `~/repositories` in Claude. The unit expects this checkout at `~/repositories/gnome-shell-opencode-remote`.
+
+```bash
+systemctl --user enable --now "$PWD/systemd/claude-remote.service"
+```
+
 On Wayland, GNOME Shell only discovers a new extension, and only reloads changed code, at sign-in: sign out and back in.
 
 ## How it works
 
 | File | Role |
 | --- | --- |
+| `remote.js` | Checks the Codex socket and live Claude sessions |
+| `test.js` | Tests status combinations and missing services with `gjs -m test.js` |
 | `probe.js` | Finds the state: public address first, then the local server |
 | `extension.js` | The dot, its menu and the timer |
 | `check.js` | Runs one check from a terminal: `gjs -m check.js` |
@@ -52,7 +65,7 @@ interface, so an OpenCode update can move them.
 
 ## Limits
 
-- Green means reachable now. A suspended computer, closed lid included, is not reachable.
+- The lights reflect the last completed checks. A suspended computer, closed lid included, is not reachable.
 - The check leaves from this computer: it cannot see a problem on the phone's own network.
 - The service runs at sign-in, not at boot, and does not restart a server that stops later.
 

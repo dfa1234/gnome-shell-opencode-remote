@@ -1,7 +1,7 @@
 {
   "uuid": "opencode-remote@dfa1234",
   "name": "OpenCode Remote",
-  "description": "Shows in the top bar whether this computer's OpenCode server can be reached from a phone, by testing its public remote-access address.",
+  "description": "OpenCode reachability in the panel and individual status lights for OpenCode, Codex and Claude in the menu.",
   "url": "https://github.com/dfa1234/gnome-shell-opencode-remote",
   "shell-version": ["50"],
   "version": 1

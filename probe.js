@@ -3,12 +3,14 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
+import {codexStatus, claudeActive} from './remote.js';
 
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
 Gio._promisify(Soup.Session.prototype, 'send_and_read_async', 'send_and_read_finish');
 
 export const State = {
     CHECKING: 'checking',
+    ERROR: 'error',
     REACHABLE: 'reachable',
     NO_TUNNEL: 'no-tunnel',
     NOT_CONFIGURED: 'not-configured',
@@ -71,4 +73,20 @@ export async function probe(session, cancellable = null, files = defaultFiles())
     if (!await answers(session, server?.url, cancellable))
         return State.STOPPED;
     return publicUrl ? State.NO_TUNNEL : State.NOT_CONFIGURED;
+}
+
+export function lights({openCode, codex, claude}) {
+    return {
+        openCode: openCode === State.REACHABLE,
+        codex: codex === 'connected',
+        claude: claude === true,
+    };
+}
+
+export async function checkAll(session, cancel = null) {
+    const [openCode, codex, claude] = await Promise.all([
+        probe(session, cancel), codexStatus(cancel).catch(() => 'unavailable'),
+        claudeActive(cancel).catch(() => false),
+    ]);
+    return {openCode, codex, claude};
 }
