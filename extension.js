@@ -9,8 +9,10 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {State, createSession, checkAll, lights} from './probe.js';
+import {claudeUsage, readCodexUsage, claudeAvailable, becameAvailable} from './usage.js';
 
 const CHECK_INTERVAL_SECONDS = 60;
+const USAGE_INTERVAL_SECONDS = 300;
 // The tunnel takes a few seconds to open once the server has started.
 const CHECK_AFTER_START_SECONDS = 15;
 const START_COMMAND = ['systemctl', '--user', 'start', 'opencode-remote.service'];
@@ -54,10 +56,19 @@ class OpenCodeRemoteIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(this._claude);
         this.menu.addMenuItem(this._lastCheck);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._claudeUsage = new PopupMenu.PopupMenuItem('Claude usage: Checking…', {reactive: false});
+        this._codexUsage = new PopupMenu.PopupMenuItem('Codex usage: Checking…', {reactive: false});
+        this.menu.addMenuItem(this._claudeUsage);
+        this.menu.addMenuItem(this._codexUsage);
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction('Check now', onCheck);
         this._start = this.menu.addAction('Start OpenCode', onStart);
 
         this.setState();
+    }
+
+    setUsage(provider, text) {
+        this[`_${provider}Usage`].label.text = text;
     }
 
     setState(result = {}) {
@@ -83,7 +94,7 @@ export default class OpenCodeRemoteExtension extends Extension {
         this._cancellable = new Gio.Cancellable();
         this._session = createSession();
         this._indicator = new Indicator({
-            onCheck: () => this._check(),
+            onCheck: () => { this._check(); this._checkUsage(); },
             onStart: () => this._startServer(),
         });
         Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right');
@@ -92,12 +103,19 @@ export default class OpenCodeRemoteExtension extends Extension {
             this._check();
             return GLib.SOURCE_CONTINUE;
         });
+        this._usageTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, USAGE_INTERVAL_SECONDS, () => {
+            this._checkUsage();
+            return GLib.SOURCE_CONTINUE;
+        });
         this._check();
+        this._checkUsage();
     }
 
     disable() {
         GLib.source_remove(this._timeoutId);
         this._timeoutId = null;
+        GLib.source_remove(this._usageTimeoutId);
+        this._usageTimeoutId = null;
         if (this._startTimeoutId)
             GLib.source_remove(this._startTimeoutId);
         this._startTimeoutId = null;
@@ -105,8 +123,57 @@ export default class OpenCodeRemoteExtension extends Extension {
         this._cancellable = null;
         this._session = null;
         this._running = null;
+        this._usageRunning = null;
+        this._availability = null;
         this._indicator.destroy();
         this._indicator = null;
+    }
+
+    async _checkUsage() {
+        const cancellable = this._cancellable;
+        if (this._usageRunning === cancellable)
+            return;
+        this._usageRunning = cancellable;
+        const checks = [
+            ['claude', claudeUsage, usage => ({
+                text: `Claude (5h): ${usage.used}% used, resets ${usage.reset} · weekly: ${usage.weeklyUsed}%`,
+                available: claudeAvailable(usage),
+            })],
+            ['codex', readCodexUsage, usage => {
+                const reset = usage.reset
+                    ? GLib.DateTime.new_from_unix_local(usage.reset)?.format('%b %d, %H:%M')
+                    : null;
+                return {
+                    text: `Codex: ${usage.used}% used${reset ? `, resets ${reset}` : ''}`,
+                    available: typeof usage.allowed === 'boolean' ? usage.allowed : null,
+                };
+            }],
+        ];
+        try {
+            await Promise.all(checks.map(async ([name, read, format]) => {
+                try {
+                    const usage = format(await read(cancellable));
+                    if (cancellable.is_cancelled())
+                        return;
+                    this._availability ??= {};
+                    if (becameAvailable(this._availability[name], usage.available))
+                        Main.notify('OpenCode Remote', name === 'claude'
+                            ? 'Claude session and all-model weekly limits are no longer full. Model-specific limits may still apply.'
+                            : 'Codex reports that included usage is available again.');
+                    if (usage.available !== null)
+                        this._availability[name] = usage.available;
+                    this._indicator.setUsage(name, usage.text);
+                } catch (error) {
+                    if (!cancellable.is_cancelled()) {
+                        this._indicator.setUsage(name, `${name === 'claude' ? 'Claude' : 'Codex'} usage: Unavailable`);
+                        console.error(`${this.uuid}: ${name} usage check failed`, error);
+                    }
+                }
+            }));
+        } finally {
+            if (this._usageRunning === cancellable)
+                this._usageRunning = null;
+        }
     }
 
     async _check() {

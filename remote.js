@@ -4,7 +4,7 @@ import Soup from 'gi://Soup?version=3.0';
 
 Gio._promisify(Soup.Session.prototype, 'websocket_connect_async', 'websocket_connect_finish');
 
-export async function codexStatus(parent = null, home = GLib.get_home_dir()) {
+async function codexRequest(method, parent = null, home = GLib.get_home_dir()) {
     const socket = new Gio.UnixSocketAddress({
         path: GLib.build_filenamev([home, '.codex', 'app-server-control', 'app-server-control.sock']),
     });
@@ -20,8 +20,8 @@ export async function codexStatus(parent = null, home = GLib.get_home_dir()) {
         const request = Soup.Message.new('GET', 'ws://localhost/');
         ws = await session.websocket_connect_async(request, null, null, GLib.PRIORITY_DEFAULT, cancel);
         return await new Promise(resolve => {
-            cancel.connect(() => resolve('unavailable'));
-            ws.connect('closed', () => resolve('unavailable'));
+            cancel.connect(() => resolve(null));
+            ws.connect('closed', () => resolve(null));
             ws.connect('message', (_, type, bytes) => {
                 if (type !== Soup.WebsocketDataType.TEXT)
                     return;
@@ -29,12 +29,12 @@ export async function codexStatus(parent = null, home = GLib.get_home_dir()) {
                     const reply = JSON.parse(new TextDecoder().decode(bytes.get_data()));
                     if (reply.id === 1 && reply.result) {
                         ws.send_text(JSON.stringify({method: 'initialized'}));
-                        ws.send_text(JSON.stringify({id: 2, method: 'remoteControl/status/read'}));
+                        ws.send_text(JSON.stringify({id: 2, method}));
                     } else if (reply.id === 2 || reply.error) {
-                        resolve(reply.result?.status ?? 'unavailable');
+                        resolve(reply.result ?? null);
                     }
                 } catch {
-                    resolve('unavailable');
+                    resolve(null);
                 }
             });
             ws.send_text(JSON.stringify({id: 1, method: 'initialize', params: {
@@ -43,7 +43,7 @@ export async function codexStatus(parent = null, home = GLib.get_home_dir()) {
             }}));
         });
     } catch {
-        return 'unavailable';
+        return null;
     } finally {
         GLib.source_remove(timer);
         if (parentId)
@@ -52,6 +52,14 @@ export async function codexStatus(parent = null, home = GLib.get_home_dir()) {
             ws.close(1000, null);
         session.abort();
     }
+}
+
+export async function codexStatus(parent = null, home = GLib.get_home_dir()) {
+    return (await codexRequest('remoteControl/status/read', parent, home))?.status ?? 'unavailable';
+}
+
+export async function codexUsage(parent = null, home = GLib.get_home_dir()) {
+    return codexRequest('account/rateLimits/read', parent, home);
 }
 
 Gio._promisify(Gio.File.prototype, 'enumerate_children_async');

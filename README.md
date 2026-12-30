@@ -9,6 +9,19 @@ The panel light is green when OpenCode is reachable and red otherwise. Each menu
 The menu shows each result and refreshes every minute or on **Check now**.
 The local socket protocol and Claude session file format can change across releases.
 
+The menu also shows Claude Code's five-hour usage and the Codex account's primary
+usage window. Usage refreshes every five minutes and on **Check now**. After a
+limit is reached, a notification appears when a subsequent check reports that
+usage is available again. Claude's all-model weekly limit is also checked;
+model-specific limits may still apply. Codex notifications require the service
+to report `ordinaryUsageAllowed`. These are Codex limits, not chatgpt.com
+conversation limits.
+
+Claude usage runs `~/.local/bin/claude -p /usage` in safe mode; it requires an
+authenticated Claude Code subscription. Claude's command or the Codex service
+can rate-limit or fail usage checks, in which case the menu shows **Unavailable**
+instead of stale figures. Usage data and notifications depend on the extension
+running; it does not send notifications while the desktop is signed out.
 
 Written for GNOME Shell 50 on Ubuntu, and tested with OpenCode 2.4.5.
 
@@ -54,6 +67,7 @@ On Wayland, GNOME Shell only discovers a new extension, and only reloads changed
 | --- | --- |
 | `remote.js` | Checks the Codex socket and live Claude sessions |
 | `test.js` | Tests status combinations and missing services with `gjs -m test.js` |
+| `usage.js` | Reads Claude and Codex usage and detects limit recovery |
 | `probe.js` | Finds the state: public address first, then the local server |
 | `extension.js` | The dot, its menu and the timer |
 | `check.js` | Runs one check from a terminal: `gjs -m check.js` |
