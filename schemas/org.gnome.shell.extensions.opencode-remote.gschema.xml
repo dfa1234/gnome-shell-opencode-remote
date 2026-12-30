@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.opencode-remote" path="/org/gnome/shell/extensions/opencode-remote/">
+    <key name="copilot-account" type="s">
+      <default>''</default>
+      <summary>GitHub account holding the Copilot licence</summary>
+      <description>Empty reads the account that is active in the GitHub CLI.</description>
+    </key>
+    <key name="copilot-threshold" type="i">
+      <default>0</default>
+      <range min="0"/>
+      <summary>Monthly AI credits threshold</summary>
+      <description>A notification is shown once per billing cycle when it is reached. 0 turns the alert off.</description>
+    </key>
+    <key name="copilot-alerted" type="s">
+      <default>''</default>
+      <summary>Billing cycle and threshold of the last alert shown</summary>
+    </key>
+  </schema>
+</schemalist>

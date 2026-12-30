@@ -3,6 +3,7 @@ import {lights, State} from './probe.js';
 import {codexStatus, claudeActive} from './remote.js';
 import {parseClaudeUsage, parseCodexUsage, claudeAvailable, becameAvailable,
     claudeUsage, readCodexUsage} from './usage.js';
+import {parseCredits, creditsLabel, thresholdAlert} from './copilot.js';
 
 for (const openCode of Object.values(State)) {
     for (const codex of ['connected', 'connecting', 'errored', 'disabled', 'unavailable']) {
@@ -48,6 +49,29 @@ try {
     if (error.message === 'Invalid Codex usage accepted')
         throw error;
 }
+
+const answer = JSON.stringify({
+    quota_snapshots: {premium_interactions: {credits_used: 12408}},
+    quota_reset_date: '2027-01-01',
+});
+if (creditsLabel(parseCredits(answer)) !== 'Copilot: 12,408 AI credits, resets 2027-01-01' ||
+    creditsLabel() !== 'Copilot: Checking…' || creditsLabel({error: 'credits unavailable'}) !== 'Copilot: credits unavailable')
+    throw new Error('Copilot credits label');
+const reading = parseCredits(answer);
+if (creditsLabel(reading, 150000) !== 'Copilot: 12,408 / 150,000 AI credits, resets 2027-01-01')
+    throw new Error('Copilot credits label with a threshold');
+const alert = thresholdAlert(reading, 12000, '');
+if (alert?.key !== '2027-01-01:12000' || thresholdAlert(reading, 12000, alert.key) ||
+    thresholdAlert(reading, 0, '') || thresholdAlert(reading, 20000, '') || thresholdAlert({error: 'x'}, 1, ''))
+    throw new Error('Copilot threshold alert');
+let rejected = false;
+try {
+    parseCredits('{"quota_snapshots": {}}');
+} catch {
+    rejected = true;
+}
+if (!rejected)
+    throw new Error('An answer without a credit count must be rejected');
 
 if (ARGV.includes('--live')) {
     const results = await Promise.allSettled([claudeUsage(), readCodexUsage()]);

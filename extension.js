@@ -10,9 +10,12 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {State, createSession, checkAll, lights} from './probe.js';
 import {claudeUsage, readCodexUsage, claudeAvailable, becameAvailable} from './usage.js';
+import {SCHEMA, copilotCredits, creditsLabel, thresholdAlert} from './copilot.js';
 
 const CHECK_INTERVAL_SECONDS = 60;
 const USAGE_INTERVAL_SECONDS = 300;
+// The credit count moves slowly: no need to ask GitHub every minute.
+const CREDITS_INTERVAL_SECONDS = 15 * 60;
 // The tunnel takes a few seconds to open once the server has started.
 const CHECK_AFTER_START_SECONDS = 15;
 const START_COMMAND = ['systemctl', '--user', 'start', 'opencode-remote.service'];
@@ -38,7 +41,7 @@ function setDot(dot, active) {
 
 const Indicator = GObject.registerClass(
 class OpenCodeRemoteIndicator extends PanelMenu.Button {
-    _init({onCheck, onStart}) {
+    _init({onCheck, onStart, onSettings}) {
         super._init(0.5, 'Remote access');
 
         this._dot = new St.Widget({y_align: Clutter.ActorAlign.CENTER});
@@ -60,15 +63,22 @@ class OpenCodeRemoteIndicator extends PanelMenu.Button {
         this._codexUsage = new PopupMenu.PopupMenuItem('Codex usage: Checking…', {reactive: false});
         this.menu.addMenuItem(this._claudeUsage);
         this.menu.addMenuItem(this._codexUsage);
+        this._credits = new PopupMenu.PopupMenuItem(creditsLabel(), {reactive: false});
+        this.menu.addMenuItem(this._credits);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction('Check now', onCheck);
         this._start = this.menu.addAction('Start OpenCode', onStart);
+        this.menu.addAction('Settings', onSettings);
 
         this.setState();
     }
 
     setUsage(provider, text) {
         this[`_${provider}Usage`].label.text = text;
+    }
+
+    setCredits(credits, threshold) {
+        this._credits.label.text = creditsLabel(credits, threshold);
     }
 
     setState(result = {}) {
@@ -93,9 +103,17 @@ export default class OpenCodeRemoteExtension extends Extension {
     enable() {
         this._cancellable = new Gio.Cancellable();
         this._session = createSession();
+        this._settings = this.getSettings(SCHEMA);
         this._indicator = new Indicator({
-            onCheck: () => { this._check(); this._checkUsage(); },
+            onCheck: () => { this._check(true); this._checkUsage(); },
             onStart: () => this._startServer(),
+            onSettings: () => this.openPreferences(),
+        });
+        this._settingsId = this._settings.connect('changed', (_, key) => {
+            if (key === 'copilot-account')
+                this._creditsAt = null;
+            if (key !== 'copilot-alerted')
+                this._showCredits();
         });
         Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right');
 
@@ -125,6 +143,10 @@ export default class OpenCodeRemoteExtension extends Extension {
         this._running = null;
         this._usageRunning = null;
         this._availability = null;
+        this._creditsAt = null;
+        this._lastCredits = null;
+        this._settings.disconnect(this._settingsId);
+        this._settings = null;
         this._indicator.destroy();
         this._indicator = null;
     }
@@ -176,16 +198,27 @@ export default class OpenCodeRemoteExtension extends Extension {
         }
     }
 
-    async _check() {
+    async _check(refreshCredits = false) {
         const cancellable = this._cancellable;
         if (this._running === cancellable)
             return;
 
         this._running = cancellable;
         try {
-            const state = await checkAll(this._session, cancellable);
-            if (!cancellable.is_cancelled())
-                this._indicator.setState(state);
+            const now = GLib.get_monotonic_time() / 1e6;
+            const creditsDue = refreshCredits || !this._creditsAt || now - this._creditsAt >= CREDITS_INTERVAL_SECONDS;
+            const [state, credits] = await Promise.all([
+                checkAll(this._session, cancellable),
+                creditsDue ? copilotCredits(this._session, cancellable, this._settings.get_string('copilot-account')) : null,
+            ]);
+            if (cancellable.is_cancelled())
+                return;
+            this._indicator.setState(state);
+            if (credits) {
+                this._creditsAt = now;
+                this._lastCredits = credits;
+                this._showCredits();
+            }
         } catch (error) {
             if (!cancellable.is_cancelled()) {
                 this._indicator.setState({openCode: State.ERROR, codex: "unknown", claude: false});
@@ -195,6 +228,19 @@ export default class OpenCodeRemoteExtension extends Extension {
             if (this._running === cancellable)
                 this._running = null;
         }
+    }
+
+    // Called after each reading and when a setting changes.
+    _showCredits() {
+        const threshold = this._settings.get_int('copilot-threshold');
+        this._indicator.setCredits(this._lastCredits ?? undefined, threshold);
+        const alert = thresholdAlert(this._lastCredits ?? undefined, threshold, this._settings.get_string('copilot-alerted'));
+        if (alert) {
+            Main.notify('Copilot monthly threshold reached', alert.message);
+            this._settings.set_string('copilot-alerted', alert.key);
+        }
+        if (this._creditsAt === null)
+            this._check();
     }
 
     _startServer() {
