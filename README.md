@@ -19,7 +19,8 @@ to be its active account: the token is asked from `gh` at each reading and never
 The menu also shows Claude Code's five-hour usage and the Codex account's primary
 usage window. Usage refreshes every five minutes and on **Check now**. After a
 limit is reached, a notification appears when a subsequent check reports that
-usage is available again. Claude's all-model weekly limit is also checked;
+usage is available again. A limit that resets while the screen is locked or the
+desktop is signed out is notified after the next unlock or sign-in. Claude's all-model weekly limit is also checked;
 model-specific limits may still apply. Codex notifications require the service
 to report `ordinaryUsageAllowed`. These are Codex limits, not chatgpt.com
 conversation limits.
@@ -57,20 +58,20 @@ Enable the start at sign-in. The unit runs `opencode` through a `zsh` login shel
 another shell.
 
 ```bash
-systemctl --user enable "$PWD/systemd/opencode-remote.service"
+systemctl --user enable "$PWD/projects/systemd/opencode-remote.service"
 ```
 
 Optional Codex Remote Control startup requires an authenticated CLI at `~/.local/bin/codex`.
 This starts the daemon independently of OpenCode.
 
 ```bash
-systemctl --user enable --now "$PWD/systemd/codex-remote.service"
+systemctl --user enable --now "$PWD/projects/systemd/codex-remote.service"
 ```
 
 To open a Claude Code background session at sign-in, install the CLI in `~/.local/bin`, install `jq`, and trust `~/repositories` in Claude. The unit expects this checkout at `~/repositories/gnome-shell-opencode-remote`.
 
 ```bash
-systemctl --user enable --now "$PWD/systemd/claude-remote.service"
+systemctl --user enable --now "$PWD/projects/systemd/claude-remote.service"
 ```
 
 On Wayland, GNOME Shell only discovers a new extension, and only reloads changed code, at sign-in: sign out and back in.
@@ -109,7 +110,7 @@ Everything is in `projects/extension/src`:
 Parsing, texts and rules stay in modules without any `gi://` import, so that Vitest runs them in Node.
 `projects/extension/test` runs the built modules in GJS, against an empty home directory.
 
-`systemd/opencode-remote.service` runs `opencode service start`, which reuses a server that is already running.
+`projects/systemd/opencode-remote.service` runs `opencode service start`, which reuses a server that is already running.
 
 The check requests the server's public address from this computer, without sending the password: a 401 answer is enough.
 The addresses come from files OpenCode writes (`service.json` and OpenTunnel's `tunnel.json`). They are not a documented
