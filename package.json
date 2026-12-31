@@ -1,0 +1,33 @@
+{
+  "name": "gnome-shell-opencode-remote",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "nx run extension:build --output-style=static",
+    "check": "nx run extension:check --output-style=static",
+    "coverage": "nx run extension:coverage --output-style=static",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "pack": "nx run extension:pack --output-style=static",
+    "test": "nx run extension:test --output-style=static",
+    "typecheck": "nx run extension:typecheck --output-style=static"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@girs/gjs": "4.9.0",
+    "@girs/gnome-shell": "50.0.4",
+    "@girs/soup-3.0": "4.9.0",
+    "@types/node": "22.20.0",
+    "@vitest/coverage-v8": "5.0.0",
+    "eslint": "10.9.0",
+    "nx": "24.0.7",
+    "prettier": "3.8.4",
+    "typescript": "6.0.2",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.0.0"
+  }
+}

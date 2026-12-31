@@ -1,0 +1,4 @@
+package-lock.json
+.nx/
+coverage/
+dist/
