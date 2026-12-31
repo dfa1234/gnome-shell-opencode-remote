@@ -2,15 +2,15 @@ import {describe, expect, it} from 'vitest';
 
 import {isClaudeAvailable, parseClaudeUsage} from './usage-output.js';
 
-const OUTPUT = `Current session: 15% used · 1h of 5h · resets Jan 1, 4pm (Asia/Jerusalem)
-Current week (all models): 22% used · day 4 of 7 · resets Jan 2, 2027, 11pm (Asia/Jerusalem)`;
+const OUTPUT = `Current session: 15% used · 1h of 5h · resets Jan 1, 4pm (Europe/Paris)
+Current week (all models): 22% used · day 4 of 7 · resets Jan 2, 2027, 11pm (Europe/Paris)`;
 
 describe('parseClaudeUsage', () => {
   it('reads both limits and the session reset', () => {
     expect(parseClaudeUsage(OUTPUT)).toEqual({
       used: 15,
       weeklyUsed: 22,
-      reset: 'Jan 1, 4pm (Asia/Jerusalem)',
+      reset: 'Jan 1, 4pm (Europe/Paris)',
     });
   });
 
