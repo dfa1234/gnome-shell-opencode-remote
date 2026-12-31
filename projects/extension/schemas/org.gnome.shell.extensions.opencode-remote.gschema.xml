@@ -16,5 +16,13 @@
       <default>''</default>
       <summary>Billing cycle and threshold of the last alert shown</summary>
     </key>
+    <key name="claude-blocked" type="b">
+      <default>false</default>
+      <summary>Whether a Claude limit was reached at the last reading</summary>
+    </key>
+    <key name="codex-blocked" type="b">
+      <default>false</default>
+      <summary>Whether the Codex limit was reached at the last reading</summary>
+    </key>
   </schema>
 </schemalist>

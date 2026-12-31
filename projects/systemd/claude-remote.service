@@ -6,7 +6,7 @@ PartOf=graphical-session.target
 [Service]
 Type=oneshot
 WorkingDirectory=%h/repositories
-ExecStart=/usr/bin/bash %h/repositories/gnome-shell-opencode-remote/systemd/start-claude.sh
+ExecStart=/usr/bin/bash %h/repositories/gnome-shell-opencode-remote/projects/systemd/start-claude.sh
 RemainAfterExit=yes
 Restart=on-failure
 RestartSec=30

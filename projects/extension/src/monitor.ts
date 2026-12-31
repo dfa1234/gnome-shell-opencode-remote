@@ -13,7 +13,6 @@ import {CHECKING, FAILED} from './remote/status.js';
 import {TEXTS, claudeUsageText, codexUsageText, creditsText, thresholdText} from './menu/texts.js';
 import {readRemoteStatus} from './remote/read-status.js';
 import {SETTINGS} from './settings.js';
-import {AvailabilityTracker} from './shared/availability.js';
 import {createHttpSession} from './shared/http.js';
 import {Poll} from './shared/poll.js';
 
@@ -28,8 +27,6 @@ const START_COMMAND = ['systemctl', '--user', 'start', 'opencode-remote.service'
 /** Runs the periodic checks and shows their results, from its creation until `destroy()`. */
 export class Monitor {
   private readonly http = createHttpSession();
-  private readonly claudeAvailability = new AvailabilityTracker();
-  private readonly codexAvailability = new AvailabilityTracker();
   private readonly settingsHandler: number;
   private lastCredits: CreditsReading | null = null;
   private startTimer: number | null = null;
@@ -84,7 +81,7 @@ export class Monitor {
   ) {
     this.settingsHandler = settings.connect('changed', (_settings, key) => {
       if (key === SETTINGS.copilotAccount) this.credits.restart();
-      if (key !== SETTINGS.copilotAlerted) this.showCredits();
+      if (key === SETTINGS.copilotAccount || key === SETTINGS.copilotThreshold) this.showCredits();
     });
     this.checkNow();
   }
@@ -121,21 +118,33 @@ export class Monitor {
   }
 
   private showClaudeUsage(usage: ClaudeUsage): void {
-    if (this.claudeAvailability.update(isClaudeAvailable(usage)))
-      Main.notify(TEXTS.notificationTitle, TEXTS.claudeAvailableAgain);
+    this.notifyRecovery(
+      SETTINGS.claudeBlocked,
+      isClaudeAvailable(usage),
+      TEXTS.claudeAvailableAgain,
+    );
     this.indicator.setClaudeUsage(claudeUsageText(usage));
   }
 
   private showCodexUsage(usage: CodexUsage): void {
-    if (this.codexAvailability.update(usage.allowed))
-      Main.notify(TEXTS.notificationTitle, TEXTS.codexAvailableAgain);
+    this.notifyRecovery(SETTINGS.codexBlocked, usage.allowed, TEXTS.codexAvailableAgain);
     const reset = usage.reset
       ? GLib.DateTime.new_from_unix_local(usage.reset)?.format('%b %d, %H:%M')
       : null;
     this.indicator.setCodexUsage(codexUsageText(usage, reset ?? null));
   }
 
-  /** Called after each reading and when a setting changes. */
+  /**
+   * Notifies when a limit that was reached is lifted. The state is stored because GNOME Shell
+   * disables the extension while the screen is locked.
+   */
+  private notifyRecovery(key: string, available: boolean | null, message: string): void {
+    if (available === null) return;
+    if (available && this.settings.get_boolean(key)) Main.notify(TEXTS.notificationTitle, message);
+    this.settings.set_boolean(key, !available);
+  }
+
+  /** Called after each reading and when a Copilot setting changes. */
   private showCredits(): void {
     const threshold = this.settings.get_int(SETTINGS.copilotThreshold);
     this.indicator.setCredits(creditsText(this.lastCredits, threshold));
