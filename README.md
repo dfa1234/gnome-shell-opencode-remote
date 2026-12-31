@@ -1,5 +1,7 @@
 # OpenCode Remote
 
+> **Note:** this project was vibe coded.
+
 The panel light is green when OpenCode is reachable and red otherwise. Each menu row has its own light.
 
 - OpenCode answers through its public tunnel.
@@ -30,9 +32,13 @@ running; it does not send notifications while the desktop is signed out.
 
 Written for GNOME Shell 50 on Ubuntu, and tested with OpenCode 2.4.5.
 
+This is an independent project. It is not affiliated with, or endorsed by, OpenCode, OpenAI, Anthropic or GitHub.
+
 ## Install
 
 Remote access must already be enabled in OpenCode. It exposes the server to the internet, protected by its password.
+
+Building needs Node (see `.nvmrc`), npm and `glib-compile-schemas`. The Copilot row also needs the GitHub CLI.
 
 Build the extension, link the result, and register it:
 
@@ -47,7 +53,8 @@ case "$extensions" in
 esac
 ```
 
-Enable the start at sign-in:
+Enable the start at sign-in. The unit runs `opencode` through a `zsh` login shell: change its `ExecStart` if you use
+another shell.
 
 ```bash
 systemctl --user enable "$PWD/systemd/opencode-remote.service"
