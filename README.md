@@ -34,11 +34,12 @@ Written for GNOME Shell 50 on Ubuntu, and tested with OpenCode 2.4.5.
 
 Remote access must already be enabled in OpenCode. It exposes the server to the internet, protected by its password.
 
-Compile the settings schema, link this checkout as an extension, and register it:
+Build the extension, link the result, and register it:
 
 ```bash
-glib-compile-schemas schemas
-ln -s "$PWD" ~/.local/share/gnome-shell/extensions/opencode-remote@dfa1234
+npm ci
+npm run build
+ln -sfn "$PWD/dist/extension" ~/.local/share/gnome-shell/extensions/opencode-remote@dfa1234
 extensions=$(gsettings get org.gnome.shell enabled-extensions)
 case "$extensions" in
   *opencode-remote@dfa1234*) ;;
@@ -67,19 +68,41 @@ systemctl --user enable --now "$PWD/systemd/claude-remote.service"
 
 On Wayland, GNOME Shell only discovers a new extension, and only reloads changed code, at sign-in: sign out and back in.
 
+## Development
+
+The code is TypeScript, compiled file by file to the JavaScript that GNOME Shell loads: no bundle, no runtime
+dependency. Node is only needed to build. The tests also need `gjs`.
+
+| Command                                               | Role                                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `npm run build`                                       | Compiles the extension into `dist/extension`                                    |
+| `npm test`                                            | Builds, then runs the Vitest tests. `npm run coverage` adds the coverage report |
+| `npm run typecheck`, `npm run lint`, `npm run format` | TypeScript, ESLint, Prettier                                                    |
+| `npm run check`                                       | Builds, then runs one check from the terminal and prints the result             |
+| `npm run pack`                                        | Writes the archive for extensions.gnome.org into `dist/`                        |
+
 ## How it works
 
-| File | Role |
-| --- | --- |
-| `remote.js` | Checks the Codex socket and live Claude sessions |
-| `test.js` | Tests status combinations and missing services with `gjs -m test.js` |
-| `usage.js` | Reads Claude and Codex usage and detects limit recovery |
-| `copilot.js` | Reads the Copilot AI credits from GitHub's quota endpoint, which is not documented |
-| `prefs.js` | The preferences window, with `schemas/` for the stored settings |
-| `probe.js` | Finds the state: public address first, then the local server |
-| `extension.js` | The dot, its menu and the timer |
-| `check.js` | Runs one check from a terminal: `gjs -m check.js [github-account]` |
-| `systemd/opencode-remote.service` | Runs `opencode service start`, which reuses a server that is already running |
+Everything is in `projects/extension/src`:
+
+| Path                      | Role                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `extension.ts`            | Creates the indicator and the monitor, and destroys them                                    |
+| `monitor.ts`              | Runs the periodic checks, shows the results and the notifications                           |
+| `prefs.ts`, `settings.ts` | The preferences window and the setting names, with `../schemas/` for the stored settings    |
+| `menu/`                   | The panel light and its menu. `texts.ts` holds every text of the menu and the notifications |
+| `opencode/`               | Finds the server: public address first, then the local server                               |
+| `claude/`                 | Finds live remote sessions, reads the usage limits                                          |
+| `codex/`                  | Talks to the local daemon: remote status and usage limits                                   |
+| `copilot/`                | Reads the AI credits from GitHub's quota endpoint, which is not documented                  |
+| `remote/`                 | Gathers the three remote statuses and decides the lights                                    |
+| `shared/`                 | Polling, commands, files, HTTP                                                              |
+| `check.ts`                | One check from a terminal: `gjs -m dist/extension/check.js [github-account]`                |
+
+Parsing, texts and rules stay in modules without any `gi://` import, so that Vitest runs them in Node.
+`projects/extension/test` runs the built modules in GJS, against an empty home directory.
+
+`systemd/opencode-remote.service` runs `opencode service start`, which reuses a server that is already running.
 
 The check requests the server's public address from this computer, without sending the password: a 401 answer is enough.
 The addresses come from files OpenCode writes (`service.json` and OpenTunnel's `tunnel.json`). They are not a documented

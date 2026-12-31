@@ -3,9 +3,7 @@
   "name": "OpenCode Remote",
   "description": "OpenCode reachability in the panel and individual status lights for OpenCode, Codex and Claude in the menu.",
   "url": "https://github.com/dfa1234/gnome-shell-opencode-remote",
-  "shell-version": [
-    "50"
-  ],
+  "shell-version": ["50"],
   "version": 1,
   "settings-schema": "org.gnome.shell.extensions.opencode-remote"
 }

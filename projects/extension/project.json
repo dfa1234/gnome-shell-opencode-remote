@@ -1,0 +1,39 @@
+{
+  "name": "extension",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "projects/extension/src",
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "parallel": false,
+        "commands": [
+          "rm -rf dist/extension",
+          "tsc -p projects/extension/tsconfig.json",
+          "cp -r LICENSE projects/extension/metadata.json projects/extension/stylesheet.css projects/extension/schemas dist/extension/",
+          "glib-compile-schemas --strict dist/extension/schemas"
+        ]
+      }
+    },
+    "typecheck": {
+      "command": "tsc -p projects/extension/tsconfig.spec.json"
+    },
+    "test": {
+      "command": "vitest run",
+      "dependsOn": ["build"]
+    },
+    "coverage": {
+      "command": "vitest run --coverage",
+      "dependsOn": ["build"]
+    },
+    "check": {
+      "command": "gjs -m dist/extension/check.js",
+      "dependsOn": ["build"]
+    },
+    "pack": {
+      "command": "rm -f 'dist/opencode-remote@dfa1234.shell-extension.zip' && cd dist/extension && zip -qr '../opencode-remote@dfa1234.shell-extension.zip' . -x check.js schemas/gschemas.compiled",
+      "dependsOn": ["build"]
+    }
+  }
+}
