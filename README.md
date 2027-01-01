@@ -8,7 +8,8 @@ The panel light is green when OpenCode is reachable and red otherwise. Each menu
 - Codex reports connected through `remoteControl/status/read` on the local daemon socket.
 - Claude has a session with a bridge ID and a matching live Linux process. This checks local session presence only.
 
-The menu shows each result and refreshes every minute or on **Check now**.
+The menu shows each result and refreshes every minute or on **Check now**. For two minutes after sign-in or unlock,
+what is not ready yet is checked again every 10 seconds, usage included.
 The local socket protocol and Claude session file format can change across releases.
 
 The menu also shows the GitHub Copilot AI credits used in the current billing cycle, read every 15 minutes or on
