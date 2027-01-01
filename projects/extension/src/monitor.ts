@@ -9,7 +9,7 @@ import type {CodexUsage} from './codex/usage-reply.js';
 import {thresholdAlert, type CreditsReading} from './copilot/credits.js';
 import {readCredits} from './copilot/github.js';
 import type {Indicator} from './menu/indicator.js';
-import {CHECKING, FAILED} from './remote/status.js';
+import {CHECKING, FAILED, lights} from './remote/status.js';
 import {TEXTS, claudeUsageText, codexUsageText, creditsText, thresholdText} from './menu/texts.js';
 import {readRemoteStatus} from './remote/read-status.js';
 import {SETTINGS} from './settings.js';
@@ -34,6 +34,7 @@ export class Monitor {
   private readonly status = new Poll({
     intervalSeconds: STATUS_INTERVAL_SECONDS,
     read: (cancellable) => readRemoteStatus(this.http, cancellable),
+    isReady: (status) => Object.values(lights(status)).every(Boolean),
     onResult: (status) => this.indicator.setStatus(status),
     onError: (error) => {
       this.indicator.setStatus(FAILED);
@@ -44,6 +45,7 @@ export class Monitor {
   private readonly claudeUsage = new Poll({
     intervalSeconds: USAGE_INTERVAL_SECONDS,
     read: readClaudeUsage,
+    isReady: () => true,
     onResult: (usage) => this.showClaudeUsage(usage),
     onError: (error) => {
       this.indicator.setClaudeUsage(TEXTS.claudeUsageUnavailable);
@@ -54,6 +56,7 @@ export class Monitor {
   private readonly codexUsage = new Poll({
     intervalSeconds: USAGE_INTERVAL_SECONDS,
     read: readCodexUsage,
+    isReady: () => true,
     onResult: (usage) => this.showCodexUsage(usage),
     onError: (error) => {
       this.indicator.setCodexUsage(TEXTS.codexUsageUnavailable);
@@ -65,6 +68,7 @@ export class Monitor {
     intervalSeconds: CREDITS_INTERVAL_SECONDS,
     read: (cancellable) =>
       readCredits(this.http, this.settings.get_string(SETTINGS.copilotAccount), cancellable),
+    isReady: (reading) => !('error' in reading),
     onResult: (reading) => {
       this.lastCredits = reading;
       this.showCredits();
